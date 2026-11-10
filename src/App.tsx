@@ -19,6 +19,9 @@ import { IncomeToast } from "@/components/ui/income-toast"
 import { CombatRewardToast } from "@/components/ui/combat-reward-toast"
 import { EventRewardToast } from "@/components/ui/event-reward-toast"
 
+/** How long the blocking SYNCING screen may hold the UI hostage. */
+const SYNC_WATCHDOG_MS = 15_000
+
 function AppContent() {
   const accumulated = useRef(false)
   const synced = useRef(false)
@@ -26,20 +29,36 @@ function AppContent() {
   const [combatItems, setCombatItems] = useState<CombatRewardResult[]>([])
   const [eventItems, setEventItems] = useState<EventRewardResult[]>([])
   const [syncDone, setSyncDone] = useState(false)
+  const [showApp, setShowApp] = useState(false)
+  const [syncFailed, setSyncFailed] = useState(false)
 
-  // Sync on first load, block UI until complete to prevent race conditions
+  // Sync on first load. The UI blocks until sync completes OR the watchdog
+  // fires — a slow network must never lock the user out of local data.
+  // Accumulations still gate on true completion (syncDone), because they
+  // read-modify-write the snapshots the pull replaces.
   useEffect(() => {
     if (synced.current) return
     synced.current = true
 
+    const watchdog = setTimeout(() => {
+      console.warn(`[sync] Watchdog: still syncing after ${SYNC_WATCHDOG_MS / 1000}s — showing app with local data, sync continues in background`)
+      setShowApp(true)
+    }, SYNC_WATCHDOG_MS)
+
     async function syncData() {
+      const t0 = performance.now()
+      const stamp = (label: string) =>
+        console.log(`[sync] ${label} (+${Math.round(performance.now() - t0)}ms)`)
       try {
         const [hasCloud, hasLocal] = await Promise.all([cloudHasData(), localHasData()])
+        stamp(`presence check: cloud=${hasCloud} local=${hasLocal}`)
 
         if (hasCloud && !hasLocal) {
           await pullFromCloud()
+          stamp("pull complete")
         } else if (hasLocal && !hasCloud) {
           await pushToCloud()
+          stamp("push complete")
         } else if (hasCloud && hasLocal) {
           // Freshness decides direction. If local has edits newer than the
           // cloud (e.g., a save whose push got interrupted by closing the
@@ -52,15 +71,20 @@ function AppContent() {
           if (localTs > cloudTs) {
             console.log(`[sync] Local is newer (${localTs} > ${cloudTs}), pushing`)
             await pushToCloud()
+            stamp("push complete")
           } else {
             console.log(`[sync] Cloud is newer or equal (${cloudTs} >= ${localTs}), pulling`)
             await pullFromCloud()
+            stamp("pull complete")
           }
         }
       } catch (err) {
         console.error("Sync failed:", err)
+        setSyncFailed(true)
       }
+      clearTimeout(watchdog)
       setSyncDone(true)
+      setShowApp(true)
     }
 
     syncData()
@@ -123,7 +147,7 @@ function AppContent() {
     runAccumulations().catch((err) => console.error("Accumulation failed:", err))
   }, [syncDone])
 
-  if (!syncDone) {
+  if (!showApp) {
     return (
       <div
         style={{
@@ -158,6 +182,16 @@ function AppContent() {
       <IncomeToast items={incomeItems} />
       <CombatRewardToast items={combatItems} />
       <EventRewardToast items={eventItems} />
+      {!syncDone && (
+        <div className="fixed bottom-3 right-3 z-50 rounded border border-border bg-background/90 px-2.5 py-1.5 font-mono text-[10px] tracking-widest text-muted-foreground">
+          SYNCING IN BACKGROUND...
+        </div>
+      )}
+      {syncFailed && (
+        <div className="fixed bottom-3 right-3 z-50 rounded border border-red-900 bg-background/90 px-2.5 py-1.5 font-mono text-[10px] tracking-widest text-red-400">
+          SYNC FAILED — USING LOCAL DATA
+        </div>
+      )}
     </>
   )
 }

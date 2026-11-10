@@ -171,3 +171,31 @@ create policy "Users can update portraits" on storage.objects for update using (
 create policy "Anyone can view portraits" on storage.objects for select using (
   bucket_id = 'portraits'
 );
+
+-- ============================================================
+-- MIGRATION 2026-11-11: claim deduplication + unique constraints
+-- Overlapping push/pull cycles compounded duplicate claim rows into the
+-- tens of thousands, making startup sync paginate for minutes. Claims are
+-- claim-once records: enforce uniqueness at the database level.
+-- Run the deletes BEFORE creating the indexes (index creation fails on a
+-- table that still contains duplicates).
+-- ============================================================
+
+delete from public.combat_claims a
+  using public.combat_claims b
+  where a.user_id = b.user_id
+    and a.mode_id = b.mode_id
+    and a.reset_date = b.reset_date
+    and a.id > b.id;
+
+delete from public.event_claims a
+  using public.event_claims b
+  where a.user_id = b.user_id
+    and a.event_key = b.event_key
+    and a.id > b.id;
+
+create unique index if not exists combat_claims_user_mode_reset_key
+  on public.combat_claims (user_id, mode_id, reset_date);
+
+create unique index if not exists event_claims_user_event_key
+  on public.event_claims (user_id, event_key);

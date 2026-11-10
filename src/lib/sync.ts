@@ -38,7 +38,7 @@ export async function pullFromCloud(): Promise<void> {
     fetchAllRows("event_claims"),
     fetchAllRows("tasks"),
   ])
-  console.log(`[sync] Pull: ${cloudResources.length} resources, ${cloudTimeline.length} timeline, ${cloudPulls.length} pulls`)
+  console.log(`[sync] Pull: ${cloudResources.length} resources, ${cloudTimeline.length} timeline, ${cloudPulls.length} pulls, ${cloudCombatClaims.length} combat claims, ${cloudEventClaims.length} event claims`)
 
   // --- Resources ---
   if (cloudResources && cloudResources.length > 0) {
@@ -186,6 +186,7 @@ export async function pullFromCloud(): Promise<void> {
 
   // Deduplicate in case cloud had duplicates
   await deduplicateTimeline()
+  await deduplicateClaims()
 
   // Start background portrait downloads (non-blocking)
   if (portraitDownloads.length > 0) {
@@ -212,8 +213,65 @@ async function fetchAllRows(table: string): Promise<any[]> {
     if (error) throw new Error(`[sync] Pull failed on ${table}: ${error.message}`)
     rows.push(...(data ?? []))
     if (!data || data.length < PAGE) break
+    // A healthy table fits in one or two pages. Deep pagination means
+    // something is bloating the cloud table (this is what made startup
+    // sync take minutes when claims duplicated unchecked).
+    console.warn(`[sync] ${table}: ${rows.length} rows and still fetching — table is unusually large`)
   }
   return rows
+}
+
+/**
+ * Deduplicates combat and event claims in Dexie.
+ * Claims are claim-once records: combat claims are unique per
+ * (modeId, resetDate), event claims per eventKey. The oldest row wins.
+ * Without this, overlapping push/pull cycles compound duplicates until
+ * the cloud tables are tens of thousands of rows deep and startup sync
+ * takes minutes paginating through them.
+ */
+export async function deduplicateClaims(): Promise<number> {
+  const toDelete: number[] = []
+
+  const combat = await db.combatClaims.toArray()
+  const seenCombat = new Map<string, number>()
+  for (const c of combat) {
+    if (c.id == null) continue
+    const key = `${c.modeId}:${c.resetDate}`
+    const kept = seenCombat.get(key)
+    if (kept === undefined) {
+      seenCombat.set(key, c.id)
+    } else if (c.id < kept) {
+      toDelete.push(kept)
+      seenCombat.set(key, c.id)
+    } else {
+      toDelete.push(c.id)
+    }
+  }
+  if (toDelete.length > 0) await db.combatClaims.bulkDelete(toDelete)
+  const combatRemoved = toDelete.length
+
+  toDelete.length = 0
+  const events = await db.eventClaims.toArray()
+  const seenEvents = new Map<string, number>()
+  for (const e of events) {
+    if (e.id == null) continue
+    const kept = seenEvents.get(e.eventKey)
+    if (kept === undefined) {
+      seenEvents.set(e.eventKey, e.id)
+    } else if (e.id < kept) {
+      toDelete.push(kept)
+      seenEvents.set(e.eventKey, e.id)
+    } else {
+      toDelete.push(e.id)
+    }
+  }
+  if (toDelete.length > 0) await db.eventClaims.bulkDelete(toDelete)
+
+  const removed = combatRemoved + toDelete.length
+  if (removed > 0) {
+    console.log(`[sync] Deduplicated claims: removed ${combatRemoved} combat + ${toDelete.length} event duplicate(s)`)
+  }
+  return removed
 }
 
 /**
@@ -289,6 +347,25 @@ export async function deletePortraitFromStorage(
 async function downloadPortraitsInBackground(
   downloads: { dexieId: number; url: string; isRecovery?: boolean }[]
 ): Promise<void> {
+  // Recovery entries probe deterministic paths that usually DON'T exist
+  // (the character simply never had a portrait). A blind download of a
+  // missing object logs a red 400 in the console for every miss, so list
+  // each folder once and only download recovery paths that actually exist.
+  const recovery = downloads.filter((d) => d.isRecovery)
+  if (recovery.length > 0) {
+    const folders = [...new Set(recovery.map((d) => d.url.slice(0, d.url.lastIndexOf("/"))))]
+    const existing = new Set<string>()
+    await Promise.all(
+      folders.map(async (folder) => {
+        try {
+          const { data } = await supabase.storage.from("portraits").list(folder, { limit: 1000 })
+          for (const f of data ?? []) existing.add(`${folder}/${f.name}`)
+        } catch { /* listing failed; skip recovery for this folder */ }
+      })
+    )
+    downloads = downloads.filter((d) => !d.isRecovery || existing.has(d.url))
+  }
+
   const BATCH_SIZE = 5
   let anyDownloaded = false
   for (let i = 0; i < downloads.length; i += BATCH_SIZE) {
@@ -394,6 +471,10 @@ async function _pushToCloudImpl(): Promise<void> {
   // Keep snapshot history bounded so the cloud table never exceeds the
   // 1000-row pull cap again. Newest snapshots are always kept.
   await pruneResourceHistory()
+
+  // Never push duplicated claims back to the cloud — the cloud tables have
+  // unique indexes on claim keys, so a dirty push would fail outright.
+  await deduplicateClaims()
 
   // Read all local data in parallel
   const [localResources, localTimeline, localPulls, localCharacters, localCombatClaims, localEventClaims, localTasks] = await Promise.all([
@@ -572,7 +653,7 @@ async function _pushToCloudImpl(): Promise<void> {
   if (errors.length > 0) {
     throw new Error(`[sync] Push failed during insert: ${errors.join("; ")}`)
   }
-  console.log(`[sync] Push OK: ${localResources.length} resources, ${localTimeline.length} timeline, ${localPulls.length} pulls`)
+  console.log(`[sync] Push OK: ${localResources.length} resources, ${localTimeline.length} timeline, ${localPulls.length} pulls, ${localCombatClaims.length} combat claims, ${localEventClaims.length} event claims`)
 }
 
 /**
