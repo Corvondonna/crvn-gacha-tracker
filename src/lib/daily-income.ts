@@ -94,6 +94,7 @@ export function projectIncomeUntil(
 
     const resets = getCombatModeResets(mode, now, targetDate, gamePatchStarts)
     income += resets.length * mode.reward
+    bonusWeaponPullItems += resets.length * (mode.weaponPullItemReward ?? 0)
   }
 
   // Monthly pass renewal bonus: +300 paid currency per renewal

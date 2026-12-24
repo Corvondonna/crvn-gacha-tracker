@@ -79,6 +79,8 @@ export function calculatePatchDates(
 const EXTRA_SKIPS: Partial<Record<GameId, Set<string>>> = {
   genshin: new Set(["6.8"]),
   nte: new Set(["1.6", "1.7", "1.8"]),
+  // Assumed same as NTE (1.5 -> 2.0) until SP's cadence is confirmed
+  sp: new Set(["1.6", "1.7", "1.8"]),
 }
 
 /**
@@ -87,6 +89,7 @@ const EXTRA_SKIPS: Partial<Record<GameId, Set<string>>> = {
  */
 const MIN_VERSION: Partial<Record<GameId, string>> = {
   nte: "1.0",
+  sp: "1.0",
 }
 
 /**

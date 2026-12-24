@@ -38,6 +38,11 @@ const SOFT_PITY_INCREMENT: Record<string, number> = {
   "wuwa:weapon": 0.06,
   "nte:char": 0.06,
   "nte:weapon": 0.06,
+  // Silver Palace: 5-star rate goes 0.8% -> 14.4% at pull 79.
+  // Char soft pity 66 (14 steps to 79), Motive soft pity 65 (15 steps).
+  // Fits the stated consolidated featured rates (~1.42% / ~1.50%).
+  "sp:char": (0.144 - 0.008) / 14,
+  "sp:weapon": (0.144 - 0.008) / 15,
 }
 
 /**
@@ -100,6 +105,21 @@ function getWeaponRateTable(gameId: GameId): number[] {
 }
 
 /**
+ * Per-pull probability of the FEATURED 5-star for games where losing the
+ * 50/50 keeps pity (lossKeepsPity). Every non-hard-pity 5-star is a coin
+ * flip, so featured rate = 5-star rate / 2; hard pity is always featured.
+ * The pity counter is "pulls since last featured 5-star".
+ */
+function getFeaturedOnlyTable(gameId: GameId, banner: "char" | "weapon"): number[] {
+  const key = `${gameId}:${banner}:featured`
+  if (!rateTableCache[key]) {
+    const base = banner === "char" ? getCharRateTable(gameId) : getWeaponRateTable(gameId)
+    rateTableCache[key] = base.map((r, i) => (i === base.length - 1 ? 1.0 : r / 2))
+  }
+  return rateTableCache[key]
+}
+
+/**
  * Probability of getting at least one 5-star within N pulls,
  * starting from a known pity count.
  */
@@ -138,6 +158,11 @@ function probabilityOfFeaturedCharacter(
 
   const table = getCharRateTable(gameId)
   const hardPity = GAMES[gameId].pity5Star
+
+  if (GAMES[gameId].lossKeepsPity) {
+    // No guarantee carry-over; a single pity curve toward the featured item
+    return probabilityOfAnyHit(getFeaturedOnlyTable(gameId, "char"), hardPity, currentPity, availablePulls)
+  }
 
   if (isGuaranteed) {
     return probabilityOfAnyHit(table, hardPity, currentPity, availablePulls)
@@ -190,6 +215,10 @@ function probabilityOfFeaturedWeapon(
   const table = getWeaponRateTable(gameId)
   const hardPity = config.weaponPity
 
+  if (config.lossKeepsPity) {
+    return probabilityOfAnyHit(getFeaturedOnlyTable(gameId, "weapon"), hardPity, currentPity, availablePulls)
+  }
+
   if (config.weaponGuaranteed || isGuaranteed) {
     // WuWa or already guaranteed: just need any 5-star weapon hit
     return probabilityOfAnyHit(table, hardPity, currentPity, availablePulls)
@@ -229,7 +258,7 @@ function probabilityOfFeaturedWeapon(
  * Two modes depending on whether the game has separate pull items per banner:
  *
  * 1. Separate pull items with shared premium currency (WuWa: Radiant/Forging
- *    Tide, NTE: Solid Dice/Triple Key). Dedicated items are banner-locked, but
+ *    Tide, NTE: Solid Dice/Triple Key, SP: Judgement/Deduction Shot). Dedicated items are banner-locked, but
  *    currency converts into either kind. Modeled as char-first allocation:
  *    the character consumes dedicated char items, then currency; whatever
  *    currency remains converts into weapon pulls on top of dedicated weapon

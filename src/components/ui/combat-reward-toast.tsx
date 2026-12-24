@@ -22,10 +22,11 @@ export function CombatRewardToast({ items }: { items: CombatRewardResult[] }) {
   if (!visible || items.length === 0) return null
 
   // Group by game
-  const byGame = new Map<string, { total: number; modes: string[] }>()
+  const byGame = new Map<string, { total: number; weaponItems: number; modes: string[] }>()
   for (const item of items) {
-    const existing = byGame.get(item.gameId) ?? { total: 0, modes: [] }
+    const existing = byGame.get(item.gameId) ?? { total: 0, weaponItems: 0, modes: [] }
     existing.total += item.amount
+    existing.weaponItems += item.weaponPullItems ?? 0
     if (!existing.modes.includes(item.modeName)) existing.modes.push(item.modeName)
     byGame.set(item.gameId, existing)
   }
@@ -88,6 +89,7 @@ export function CombatRewardToast({ items }: { items: CombatRewardResult[] }) {
               }}
             >
               +{data.total.toLocaleString()}
+              {data.weaponItems > 0 && game.weaponPullItem && ` · +${data.weaponItems} ${game.weaponPullItem}`}
             </div>
           </div>
         )

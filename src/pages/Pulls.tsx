@@ -33,6 +33,7 @@ const GAME_BANNERS: Record<GameId, BannerFilter[]> = {
   zzz: ["all", "character", "wengine", "bangboo", "standard"],
   wuwa: ["all", "character", "weapon", "standard"],
   nte: ["all", "character", "weapon", "standard"],
+  sp: ["all", "character", "weapon", "standard"],
   uma: ["all", "character", "standard"],
 }
 
@@ -42,6 +43,7 @@ const GAME_BANNER_CARDS: Record<GameId, BannerFilter[]> = {
   zzz: ["character", "wengine", "standard"],
   wuwa: ["character", "weapon", "standard"],
   nte: ["character", "weapon", "standard"],
+  sp: ["character", "weapon", "standard"],
   uma: ["character", "standard"],
 }
 

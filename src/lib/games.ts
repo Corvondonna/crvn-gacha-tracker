@@ -1,4 +1,4 @@
-export type GameId = "genshin" | "hsr" | "zzz" | "wuwa" | "nte" | "uma"
+export type GameId = "genshin" | "hsr" | "zzz" | "wuwa" | "nte" | "sp" | "uma"
 
 export interface GameConfig {
   id: GameId
@@ -38,6 +38,12 @@ export interface GameConfig {
   sparkThreshold: number
   /** Whether the game uses a 50/50 system */
   has5050: boolean
+  /**
+   * Losing a 50/50 does NOT reset pity and grants no guarantee: the pity
+   * counter only resets on the featured 5-star, and hard pity always gives
+   * the featured item (Silver Palace). Each non-hard-pity 5-star is 50/50.
+   */
+  lossKeepsPity?: boolean
 }
 
 export const GAMES: Record<GameId, GameConfig> = {
@@ -171,6 +177,41 @@ export const GAMES: Record<GameId, GameConfig> = {
     hasPatchCycle: true,
     sparkThreshold: 0,    has5050: false,
   },
+  sp: {
+    id: "sp",
+    name: "Silver Palace",
+    shortName: "SP",
+    currency: "Reactor Crystal",
+    pullItem: "Judgement Shot",
+    weaponPullItem: "Deduction Shot",
+    paidCurrency: "Philosopher's Stone",
+    currencyPerPull: 160,
+    // 0.8% any 5-star (0.4% featured). Soft pity ramps the 5-star rate to
+    // 14.4% by pull 79; consolidated featured rate ~1.4% (char) / ~1.5% (Motive).
+    baseRate5Star: 0.008,
+    pity5Star: 100,
+    softPityStart: 66,
+    weaponPity: 80,
+    weaponSoftPityStart: 65,
+    weaponBaseRate: 0.008,
+    weaponGuaranteed: false,
+    monthlyPass: "Luna's Grace",
+    monthlyPassDaily: 90,
+    dailyCommissionIncome: 60,
+    dailyResetHour: 4,
+    accentVar: "--sp",
+    patchCycle: {
+      durationDays: 42,
+      phase2OffsetDays: 21,
+      // 1.0 livestream aired Dec 5, 9 days before launch -> next-version
+      // livestream assumed 9 days before each patch (day 33). Unconfirmed.
+      livestreamOffsetDays: 33,
+    },
+    hasPatchCycle: true,
+    sparkThreshold: 0,
+    has5050: true,
+    lossKeepsPity: true,
+  },
   uma: {
     id: "uma",
     name: "Umamusume: Pretty Derby",
@@ -200,4 +241,4 @@ export const GAMES: Record<GameId, GameConfig> = {
   },
 }
 
-export const GAME_IDS: GameId[] = ["genshin", "hsr", "zzz", "wuwa", "nte", "uma"]
+export const GAME_IDS: GameId[] = ["genshin", "hsr", "zzz", "wuwa", "nte", "sp", "uma"]

@@ -6,6 +6,7 @@ export type CombatIcon =
   | "shield" | "cobra" | "void"         // ZZZ
   | "tower" | "ship" | "gateway"        // WuWa
   | "rails"                             // NTE
+  | "hotel"                             // SP weekly
   | "coin"                              // HSR weekly
 
 export interface CombatMode {
@@ -15,6 +16,8 @@ export interface CombatMode {
   icon: CombatIcon
   /** Currency reward per reset cycle */
   reward: number
+  /** Weapon pull items per reset cycle, on top of currency (SP Hilbert's Hotel) */
+  weaponPullItemReward?: number
   /** Minor modes render smaller on the timeline */
   isMinor?: boolean
   /** Reset schedule type */
@@ -163,6 +166,26 @@ export const COMBAT_MODES: CombatMode[] = [
     isMinor: true,
     schedule: { type: "weekly", dayOfWeek: 1 }, // Monday
   },
+  {
+    id: "sp-hilbert-hotel",
+    gameId: "sp",
+    name: "Hilbert's Hotel",
+    icon: "hotel",
+    reward: 50,
+    weaponPullItemReward: 1, // 1 Deduction Shot
+    isMinor: true,
+    schedule: { type: "weekly", dayOfWeek: 1 }, // Monday (assumed)
+  },
+  // Silver Palace "Thought Experiment" (biweekly endgame) — DISABLED until
+  // rewards and a reset anchor are confirmed. Fill in and uncomment to enable.
+  // {
+  //   id: "sp-thought-experiment",
+  //   gameId: "sp",
+  //   name: "Thought Experiment",
+  //   icon: "...",
+  //   reward: 0,
+  //   schedule: { type: "interval", intervalDays: 14, anchor: new Date(2026, 11, 14, 4, 0, 0) },
+  // },
 ]
 
 /**

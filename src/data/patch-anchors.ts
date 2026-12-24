@@ -27,6 +27,9 @@ export const PATCH_ANCHORS: PatchAnchor[] = [
 
   // Neverness to Everness 1.0 - Apr 29, 2026 (Wed)
   { gameId: "nte", version: "1.0", phase1Start: new Date(2026, 3, 29) },
+
+  // Silver Palace 1.0 - Dec 14, 2026 (Mon) - global launch
+  { gameId: "sp", version: "1.0", phase1Start: new Date(2026, 11, 14) },
 ]
 
 /**

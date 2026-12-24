@@ -372,13 +372,17 @@ export function GameResourceCard({ gameId }: GameResourceCardProps) {
               <div style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
                 <NumField label="Current Pity" value={currentPity} onChange={(v) => { setCurrentPity(v); markDirty() }} max={game.pity5Star} />
                 <div style={{ flex: 1, paddingBottom: 2 }}>
-                  <Toggle
-                    active={isGuaranteed}
-                    onToggle={() => { setIsGuaranteed(!isGuaranteed); markDirty() }}
-                    label="Guaranteed"
-                    accentBgVal={accentBg(0.35)}
-                    dotColor={accent}
-                  />
+                  {game.lossKeepsPity ? (
+                    <span style={{ fontSize: 10, color: "hsl(var(--muted-foreground))" }}>50/50 loss keeps pity</span>
+                  ) : (
+                    <Toggle
+                      active={isGuaranteed}
+                      onToggle={() => { setIsGuaranteed(!isGuaranteed); markDirty() }}
+                      label="Guaranteed"
+                      accentBgVal={accentBg(0.35)}
+                      dotColor={accent}
+                    />
+                  )}
                 </div>
               </div>
             </div>
@@ -393,6 +397,10 @@ export function GameResourceCard({ gameId }: GameResourceCardProps) {
                 {game.weaponGuaranteed ? (
                   <div style={{ flex: 1, paddingBottom: 2 }}>
                     <span style={{ fontSize: 10, color: "hsl(142, 50%, 50%)" }}>Always guaranteed</span>
+                  </div>
+                ) : game.lossKeepsPity ? (
+                  <div style={{ flex: 1, paddingBottom: 2 }}>
+                    <span style={{ fontSize: 10, color: "hsl(var(--muted-foreground))" }}>50/50 loss keeps pity</span>
                   </div>
                 ) : (
                   <div style={{ paddingBottom: 2 }}>

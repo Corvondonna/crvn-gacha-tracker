@@ -28,6 +28,7 @@
   --zzz: 28 85% 58%;
   --wuwa: 250 70% 65%;
   --nte: 175 65% 50%;
+  --sp: 210 12% 78%;
   --uma: 145 55% 48%;
 
   /* Glass effect tokens */
@@ -96,6 +97,9 @@ body {
 .glow-nte {
   box-shadow: 0 0 var(--glow-spread) hsla(var(--nte) / var(--glow-intensity));
 }
+.glow-sp {
+  box-shadow: 0 0 var(--glow-spread) hsla(var(--sp) / var(--glow-ispnsity));
+}
 .glow-uma {
   box-shadow: 0 0 var(--glow-spread) hsla(var(--uma) / var(--glow-intensity));
 }
@@ -120,6 +124,10 @@ body {
 .neon-nte {
   color: hsl(var(--nte));
   text-shadow: 0 0 8px hsla(var(--nte) / 0.5);
+}
+.neon-sp {
+  color: hsl(var(--sp));
+  text-shadow: 0 0 8px hsla(var(--sp) / 0.5);
 }
 .neon-uma {
   color: hsl(var(--uma));
@@ -146,6 +154,10 @@ body {
 .glow-border-nte:hover {
   border-color: hsla(var(--nte) / 0.5);
   box-shadow: 0 0 12px hsla(var(--nte) / 0.2), inset 0 0 12px hsla(var(--nte) / 0.05);
+}
+.glow-border-sp:hover {
+  border-color: hsla(var(--sp) / 0.5);
+  box-shadow: 0 0 12px hsla(var(--sp) / 0.2), inset 0 0 12px hsla(var(--sp) / 0.05);
 }
 .glow-border-uma:hover {
   border-color: hsla(var(--uma) / 0.5);

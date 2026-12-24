@@ -254,6 +254,16 @@ function CombatModeIcon({ icon, size: s, color, colorDim }: { icon: CombatIcon; 
             fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" />
         </g>
       )
+    case "hotel": // Hilbert's Hotel (SP weekly) - building with a grid of windows
+      return (
+        <g>
+          <rect x={-s*0.4} y={-s*0.6} width={s*0.8} height={s*1.2} fill="none" stroke={color} strokeWidth={sw} strokeLinejoin="round" />
+          {[-0.3, 0.05].map((dy) => [-0.17, 0.17].map((dx) => (
+            <rect key={`${dx}:${dy}`} x={s*(dx-0.08)} y={s*(dy-0.08)} width={s*0.16} height={s*0.16} fill={color} />
+          )))}
+          <line x1={0} y1={s*0.3} x2={0} y2={s*0.6} stroke={color} strokeWidth={sw} strokeLinecap="round" />
+        </g>
+      )
     case "rails": // Beyond the Rails (NTE) - train track / rails
       return (
         <g>
@@ -1850,6 +1860,7 @@ export function TimelineView() {
                             fontWeight={600}
                           >
                             +{cr.mode.reward}
+                            {cr.mode.weaponPullItemReward ? ` +${cr.mode.weaponPullItemReward}✦` : ""}
                           </text>
                         </g>
                       )

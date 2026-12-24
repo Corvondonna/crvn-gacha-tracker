@@ -1,11 +1,13 @@
 import { db } from "./db"
-import { type GameId } from "./games"
+import { GAME_IDS, type GameId } from "./games"
 import { COMBAT_MODES, getCombatModeResets } from "@/data/combat-modes"
 
 export interface CombatRewardResult {
   gameId: GameId
   modeName: string
   amount: number
+  /** Weapon pull items granted alongside currency (SP Hilbert's Hotel) */
+  weaponPullItems?: number
 }
 
 /**
@@ -27,7 +29,8 @@ export async function claimCombatRewards(
   // Only claim resets that happened AFTER the snapshot was saved, because the user's
   // recorded currency already accounts for everything before that point.
   const snapshotDateByGame = new Map<GameId, Date>()
-  for (const gid of ["genshin", "hsr", "zzz", "wuwa", "nte"] as GameId[]) {
+  for (const gid of GAME_IDS) {
+    if (gid === "uma") continue // no combat modes
     const snaps = await db.resources
       .where("gameId")
       .equals(gid)
@@ -40,6 +43,7 @@ export async function claimCombatRewards(
 
   // Accumulate total rewards per game before writing snapshots
   const rewardsByGame = new Map<GameId, number>()
+  const weaponItemsByGame = new Map<GameId, number>()
 
   for (const mode of COMBAT_MODES) {
     // No snapshot means no resource tracking for this game yet; skip.
@@ -84,11 +88,16 @@ export async function claimCombatRewards(
         mode.gameId,
         (rewardsByGame.get(mode.gameId) ?? 0) + mode.reward
       )
+      const weaponItems = mode.weaponPullItemReward ?? 0
+      if (weaponItems > 0) {
+        weaponItemsByGame.set(mode.gameId, (weaponItemsByGame.get(mode.gameId) ?? 0) + weaponItems)
+      }
 
       results.push({
         gameId: mode.gameId,
         modeName: mode.name,
         amount: mode.reward,
+        weaponPullItems: weaponItems || undefined,
       })
     }
   }
@@ -103,7 +112,11 @@ export async function claimCombatRewards(
     if (!latest?.id) continue
 
     const newCurrency = (latest.currency ?? 0) + totalReward
-    await db.resources.update(latest.id, { currency: newCurrency })
+    const weaponItems = weaponItemsByGame.get(gameId) ?? 0
+    await db.resources.update(latest.id, {
+      currency: newCurrency,
+      ...(weaponItems > 0 ? { weaponPullItems: (latest.weaponPullItems ?? 0) + weaponItems } : {}),
+    })
   }
 
   return results
